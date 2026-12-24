@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Вход — Конструктор рулбука</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; height: 100%;
+      background: #09090b; color: #e4e4e7;
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    }
+    .gate {
+      min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at 20% 20%, rgba(20,184,166,.12), transparent 40%),
+                  radial-gradient(circle at 80% 80%, rgba(56,189,248,.08), transparent 45%), #09090b;
+    }
+    .card {
+      width: 100%; max-width: 380px; background: #18181b; border: 1px solid #27272a;
+      border-radius: 14px; padding: 28px 24px; box-shadow: 0 24px 60px rgba(0,0,0,.55);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+    .brand-icon {
+      width: 36px; height: 36px; border-radius: 10px; background: rgba(20,184,166,.15);
+      border: 1px solid rgba(20,184,166,.4); display: flex; align-items: center;
+      justify-content: center; color: #2dd4bf; font-weight: 700; font-size: 16px;
+    }
+    h1 { margin: 0; font-size: 18px; font-weight: 600; color: #f4f4f5; }
+    .subtitle { margin: 2px 0 0; font-size: 12px; color: #a1a1aa; }
+    label { display: block; font-size: 12px; color: #a1a1aa; margin: 14px 0 6px; }
+    input[type=email], input[type=password] {
+      width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #3f3f46;
+      background: #09090b; color: #f4f4f5; font-size: 14px; outline: none;
+    }
+    input:focus { border-color: #14b8a6; }
+    button[type=submit] {
+      width: 100%; margin-top: 20px; padding: 11px 14px; border-radius: 8px; border: 0;
+      background: #0d9488; color: white; font-size: 14px; font-weight: 600; cursor: pointer;
+    }
+    button[type=submit]:hover { background: #14b8a6; }
+    button[type=submit]:disabled { opacity: .6; cursor: not-allowed; }
+    .msg { margin-top: 14px; font-size: 12px; padding: 9px 11px; border-radius: 8px; display: none; line-height: 1.4; }
+    .msg.error { display: block; background: rgba(239,68,68,.12); border: 1px solid rgba(239,68,68,.35); color: #fca5a5; }
+    .msg.info { display: block; background: rgba(20,184,166,.12); border: 1px solid rgba(20,184,166,.35); color: #99f6e4; }
+    .hint { margin-top: 16px; font-size: 11px; color: #71717a; text-align: center; }
+    #appFrame { display: none; position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: #09090b; }
+  </style>
+</head>
+<body>
+  <div id="gate" class="gate">
+    <form id="loginForm" class="card" autocomplete="on">
+      <div class="brand">
+        <div class="brand-icon">R</div>
+        <div><h1>Конструктор рулбука</h1><p class="subtitle">Приватный доступ через Supabase</p></div>
+      </div>
+      <label for="emailInput">Логин (email)</label>
+      <input id="emailInput" type="email" name="email" placeholder="you@example.com" required autocomplete="username" />
+      <label for="passwordInput">Пароль</label>
+      <input id="passwordInput" type="password" name="password" placeholder="••••••••" required autocomplete="current-password" />
+      <button id="submitBtn" type="submit">Войти в редактор</button>
+      <div id="statusMsg" class="msg"></div>
+      <div class="hint">Регистрация отключена. Доступ только для владельца проекта.</div>
+    </form>
+  </div>
+  <iframe id="appFrame" title="Rulebook Studio"></iframe>
+  <script>
+    const SUPABASE_URL = 'https://sggzdagmypahfjhevfme.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_xui31FNBHcWZ_xmfcSCtBg_u_Rh2rCm';
+    const STORAGE_BUCKET = 'rulebook-app';
+    const EDITOR_FILE = 'rulebook_studio.html';
+
+    const gate = document.getElementById('gate');
+    const loginForm = document.getElementById('loginForm');
+    const emailInput = document.getElementById('emailInput');
+    const passwordInput = document.getElementById('passwordInput');
+    const submitBtn = document.getElementById('submitBtn');
+    const statusMsg = document.getElementById('statusMsg');
+    const appFrame = document.getElementById('appFrame');
+
+    function setMsg(text, type) {
+      statusMsg.textContent = text || '';
+      statusMsg.className = text ? `msg ${type}` : 'msg';
+    }
+
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    async function loadPrivateEditor() {
+      setMsg('Загружаю редактор из Supabase…', 'info');
+      submitBtn.disabled = true;
+      const { data: blob, error } = await sb.storage.from(STORAGE_BUCKET).download(EDITOR_FILE);
+      if (error || !blob) {
+        submitBtn.disabled = false;
+        setMsg(`Не удалось скачать ${EDITOR_FILE} из бакета "${STORAGE_BUCKET}": ${error?.message || 'файл не найден'}.`, 'error');
+        return;
+      }
+      const editorHtml = await blob.text();
+      const cloudBridgeScript = `
+        <script>
+          window.RULEBOOK_CLOUD_ADAPTER = {
+            mode: 'supabase',
+            async loadBooks() {
+              return new Promise((resolve, reject) => {
+                const reqId = 'rb_' + Math.random().toString(36).slice(2);
+                const onMsg = (ev) => {
+                  if (ev.data && ev.data.reqId === reqId) {
+                    window.removeEventListener('message', onMsg);
+                    if (ev.data.error) reject(new Error(ev.data.error)); else resolve(ev.data.result);
+                  }
+                };
+                window.addEventListener('message', onMsg);
+                parent.postMessage({ type: 'RB_LOAD_BOOKS', reqId }, '*');
+              });
+            },
+            async saveBook(bookRecord) {
+              return new Promise((resolve, reject) => {
+                const reqId = 'rb_' + Math.random().toString(36).slice(2);
+                const onMsg = (ev) => {
+                  if (ev.data && ev.data.reqId === reqId) {
+                    window.removeEventListener('message', onMsg);
+                    if (ev.data.error) reject(new Error(ev.data.error)); else resolve(ev.data.result);
+                  }
+                };
+                window.addEventListener('message', onMsg);
+                parent.postMessage({ type: 'RB_SAVE_BOOK', reqId, book: bookRecord }, '*');
+              });
+            },
+            async deleteBook(bookId) {
+              return new Promise((resolve, reject) => {
+                const reqId = 'rb_' + Math.random().toString(36).slice(2);
+                const onMsg = (ev) => {
+                  if (ev.data && ev.data.reqId === reqId) {
+                    window.removeEventListener('message', onMsg);
+                    if (ev.data.error) reject(new Error(ev.data.error)); else resolve(ev.data.result);
+                  }
+                };
+                window.addEventListener('message', onMsg);
+                parent.postMessage({ type: 'RB_DELETE_BOOK', reqId, bookId }, '*');
+              });
+            },
+            logout() { parent.postMessage({ type: 'RB_LOGOUT' }, '*'); }
+          };
+        <\/script>
+      `;
+      const injectedHtml = editorHtml.includes('</head>')
+        ? editorHtml.replace('</head>', cloudBridgeScript + '</head>')
+        : cloudBridgeScript + editorHtml;
+      gate.style.display = 'none';
+      appFrame.style.display = 'block';
+      appFrame.srcdoc = injectedHtml;
+    }
+
+    window.addEventListener('message', async (ev) => {
+      if (ev.source !== appFrame.contentWindow) return;
+      const msg = ev.data;
+      if (!msg || !msg.type) return;
+      if (msg.type === 'RB_LOGOUT') {
+        await sb.auth.signOut();
+        appFrame.srcdoc = '';
+        appFrame.style.display = 'none';
+        gate.style.display = 'flex';
+        submitBtn.disabled = false;
+        passwordInput.value = '';
+        setMsg('Вы вышли из аккаунта.', 'info');
+        return;
+      }
+      const { data: sessionData } = await sb.auth.getSession();
+      const user = sessionData?.session?.user;
+      if (!user) {
+        ev.source.postMessage({ reqId: msg.reqId, error: 'Сессия истекла' }, '*');
+        return;
+      }
+      if (msg.type === 'RB_LOAD_BOOKS') {
+        const { data, error } = await sb.from('books').select('id, title, data, updated_at').order('updated_at', { ascending: false });
+        ev.source.postMessage({ reqId: msg.reqId, result: data || [], error: error?.message || null }, '*');
+      } else if (msg.type === 'RB_SAVE_BOOK') {
+        const b = msg.book;
+        const { error } = await sb.from('books').upsert({
+          id: b.id, user_id: user.id, title: b.title || 'Без названия',
+          data: b.data, updated_at: new Date().toISOString()
+        });
+        ev.source.postMessage({ reqId: msg.reqId, result: !error, error: error?.message || null }, '*');
+      } else if (msg.type === 'RB_DELETE_BOOK') {
+        const { error } = await sb.from('books').delete().eq('id', msg.bookId);
+        ev.source.postMessage({ reqId: msg.reqId, result: !error, error: error?.message || null }, '*');
+      }
+    });
+
+    loginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      submitBtn.disabled = true;
+      setMsg('Проверяю логин и пароль…', 'info');
+      const { data, error } = await sb.auth.signInWithPassword({
+        email: emailInput.value.trim(), password: passwordInput.value
+      });
+      if (error || !data?.session) {
+        submitBtn.disabled = false;
+        setMsg(`Ошибка входа: ${error?.message || 'неверные данные'}`, 'error');
+        return;
+      }
+      await loadPrivateEditor();
+    });
+
+    (async () => {
+      try {
+        const { data } = await sb.auth.getSession();
+        if (data?.session) await loadPrivateEditor();
+      } catch (_) {}
+    })();
+  </script>
+</body>
+</html>
