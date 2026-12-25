@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Вход — Конструктор рулбука</title>
+  <title>AsperaRulebook</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+CiAgPHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9IiMwZjE3MmEiLz4KICA8cmVjdCB4PSIyIiB5PSIyIiB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHJ4PSIxMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMTRiOGE2IiBzdHJva2Utd2lkdGg9IjIuNSIgb3BhY2l0eT0iMC42Ii8+CiAgPCEtLSBPcGVuIHJ1bGVib29rIC0tPgogIDxwYXRoIGQ9Ik0xMyAyMiBDMTMgMTkgMTYgMTggMjAgMTggQzI1IDE4IDI5IDIwIDMyIDIzIEMzNSAyMCAzOSAxOCA0NCAxOCBDNDggMTggNTEgMTkgNTEgMjIgTDUxIDQ1IEM1MSA0Ni41IDQ5LjggNDcuNSA0OC4yIDQ3LjMgQzQzIDQ2LjUgMzcgNDcuMiAzMiA1MCBDMjcgNDcuMiAyMSA0Ni41IDE1LjggNDcuMyBDMTQuMiA0Ny41IDEzIDQ2LjUgMTMgNDUgWiIgZmlsbD0iIzEzNGU0YSIgc3Ryb2tlPSIjMmRkNGJmIiBzdHJva2Utd2lkdGg9IjIuMiIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgogIDxsaW5lIHgxPSIzMiIgeTE9IjIzIiB4Mj0iMzIiIHkyPSI1MCIgc3Ryb2tlPSIjMmRkNGJmIiBzdHJva2Utd2lkdGg9IjIiLz4KICA8IS0tIFNtYWxsIGQyMCAvIGRpYW1vbmQgZW1ibGVtIGFib3ZlIHNwaW5lIC0tPgogIDxwb2x5Z29uIHBvaW50cz0iMzIsOCA0MCwxNCAzMiwyMCAyNCwxNCIgZmlsbD0iI2Y1OWUwYiIgc3Ryb2tlPSIjZmVmM2M3IiBzdHJva2Utd2lkdGg9IjEuMiIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgogIDwhLS0gU3VidGxlIHBhZ2UgbGluZXMgLS0+CiAgPGxpbmUgeDE9IjE4IiB5MT0iMjkiIHgyPSIyNyIgeTI9IjMwIiBzdHJva2U9IiM5OWY2ZTQiIHN0cm9rZS13aWR0aD0iMS44IiBzdHJva2UtbGluZWNhcD0icm91bmQiIG9wYWNpdHk9IjAuOCIvPgogIDxsaW5lIHgxPSIxOCIgeTE9IjM1IiB4Mj0iMjciIHkyPSIzNiIgc3Ryb2tlPSIjOTlmNmU0IiBzdHJva2Utd2lkdGg9IjEuOCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBvcGFjaXR5PSIwLjYiLz4KICA8bGluZSB4MT0iMzciIHkxPSIzMCIgeDI9IjQ2IiB5Mj0iMjkiIHN0cm9rZT0iIzk5ZjZlNCIgc3Ryb2tlLXdpZHRoPSIxLjgiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgb3BhY2l0eT0iMC44Ii8+CiAgPGxpbmUgeDE9IjM3IiB5MT0iMzYiIHgyPSI0NiIgeTI9IjM1IiBzdHJva2U9IiM5OWY2ZTQiIHN0cm9rZS13aWR0aD0iMS44IiBzdHJva2UtbGluZWNhcD0icm91bmQiIG9wYWNpdHk9IjAuNiIvPgo8L3N2Zz4=" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     * { box-sizing: border-box; }
@@ -42,17 +43,19 @@
       margin-bottom: 18px;
     }
     .brand-icon {
-      width: 36px;
-      height: 36px;
+      width: 40px;
+      height: 40px;
       border-radius: 10px;
-      background: rgba(20, 184, 166, 0.15);
-      border: 1px solid rgba(20, 184, 166, 0.4);
       display: flex;
       align-items: center;
       justify-content: center;
-      color: #2dd4bf;
-      font-weight: 700;
-      font-size: 16px;
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+    .brand-icon svg {
+      width: 100%;
+      height: 100%;
+      display: block;
     }
     h1 {
       margin: 0;
@@ -141,7 +144,22 @@
   <div id="gate" class="gate">
     <form id="loginForm" class="card" autocomplete="on">
       <div class="brand">
-        <div class="brand-icon">R</div>
+        <div class="brand-icon">
+          <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="14" fill="#0f172a"/>
+  <rect x="2" y="2" width="60" height="60" rx="12" fill="none" stroke="#14b8a6" stroke-width="2.5" opacity="0.6"/>
+  <!-- Open rulebook -->
+  <path d="M13 22 C13 19 16 18 20 18 C25 18 29 20 32 23 C35 20 39 18 44 18 C48 18 51 19 51 22 L51 45 C51 46.5 49.8 47.5 48.2 47.3 C43 46.5 37 47.2 32 50 C27 47.2 21 46.5 15.8 47.3 C14.2 47.5 13 46.5 13 45 Z" fill="#134e4a" stroke="#2dd4bf" stroke-width="2.2" stroke-linejoin="round"/>
+  <line x1="32" y1="23" x2="32" y2="50" stroke="#2dd4bf" stroke-width="2"/>
+  <!-- Small d20 / diamond emblem above spine -->
+  <polygon points="32,8 40,14 32,20 24,14" fill="#f59e0b" stroke="#fef3c7" stroke-width="1.2" stroke-linejoin="round"/>
+  <!-- Subtle page lines -->
+  <line x1="18" y1="29" x2="27" y2="30" stroke="#99f6e4" stroke-width="1.8" stroke-linecap="round" opacity="0.8"/>
+  <line x1="18" y1="35" x2="27" y2="36" stroke="#99f6e4" stroke-width="1.8" stroke-linecap="round" opacity="0.6"/>
+  <line x1="37" y1="30" x2="46" y2="29" stroke="#99f6e4" stroke-width="1.8" stroke-linecap="round" opacity="0.8"/>
+  <line x1="37" y1="36" x2="46" y2="35" stroke="#99f6e4" stroke-width="1.8" stroke-linecap="round" opacity="0.6"/>
+</svg>
+        </div>
         <div>
           <h1>Конструктор рулбука</h1>
           <p class="subtitle">Приватный доступ через Supabase</p>
