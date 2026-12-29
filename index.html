@@ -235,7 +235,7 @@
       try { localStorage.setItem('ttrpg_rulebook_studio_v6', JSON.stringify(state)); } catch (e) {}
       const reqId = 'rb_print_' + Math.random().toString(36).slice(2);
       parent.postMessage({ type: 'RB_OPEN_PRINT', reqId, payload: state }, '*');
-    });` + editorHtml.slice(printEnd + 1);
+    });` + editorHtml.slice(printEnd + '\n    });'.length);
       } else {
         console.warn('AsperaPrint: could not locate print button handler in editor HTML.');
       }
