@@ -310,7 +310,7 @@
 
       // Встраиваем мост перед закрывающим </head>
       const injectedHtml = preparedEditorHtml.includes('</head>')
-        ? preparedEditorHtml.replace('</head>', cloudBridgeScript + '</head>')
+        ? preparedEditorHtml.replace('</head>', () => cloudBridgeScript + '</head>')
         : cloudBridgeScript + preparedEditorHtml;
 
       gate.style.display = 'none';
@@ -344,35 +344,49 @@
           return;
         }
         popup.document.open();
-        popup.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Загрузка AsperaPrint…</title></head><body style="font:16px sans-serif;padding:2rem">Загрузка печатной студии…</body></html>');
+        popup.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Загрузка AsperaPrint…</title></head><body style="font:16px sans-serif;padding:2rem;background:#09090b;color:#e4e4e7">Загрузка печатной студии…</body></html>');
         popup.document.close();
+
         const { data: sessionData } = await sb.auth.getSession();
         if (!sessionData?.session?.user) {
           popup.document.body.textContent = 'Сессия истекла. Перезагрузите редактор и войдите снова.';
           return;
         }
+
         const { data: printBlob, error: printError } = await sb.storage.from(STORAGE_BUCKET).download('print_studio.html');
         if (printError || !printBlob) {
           popup.document.body.textContent = 'Не удалось загрузить AsperaPrint: ' + (printError?.message || 'файл не найден');
           return;
         }
+
         const rawPrintHtml = await printBlob.text();
-const safeJson = JSON.stringify(msg.payload).replace(/</g, '\\u003c');
-const injectScript = `<script>window.__ASPERA_INITIAL_PAYLOAD__ = ${safeJson};<\/script>`;
-const preparedPrintHtml = rawPrintHtml.includes('</head>')
-  ? rawPrintHtml.replace('</head>', injectScript + '</head>')
-  : injectScript + rawPrintHtml;
-const htmlBlob = new Blob([preparedPrintHtml], { type: 'text/html;charset=utf-8' });
-const printUrl = URL.createObjectURL(htmlBlob);
-const onReady = (readyEv) => {
-  if (readyEv.source === popup && readyEv.data?.type === 'ASPERA_PRINT_READY') {
-    window.removeEventListener('message', onReady);
-    popup.postMessage({ type: 'ASPERA_PRINT_LOAD', payload: msg.payload }, '*');
-  }
-};
-window.addEventListener('message', onReady);
-popup.location.replace(printUrl);
-return;
+        console.log('[AsperaPrint] downloaded', rawPrintHtml.length, 'bytes; supports initial payload:', rawPrintHtml.includes('__ASPERA_INITIAL_PAYLOAD__'));
+
+        const safeJson = JSON.stringify(msg.payload)
+          .replace(/</g, '\\u003c')
+          .replace(/\u2028/g, '\\u2028')
+          .replace(/\u2029/g, '\\u2029');
+        const injectScript = `<script>window.__ASPERA_INITIAL_PAYLOAD__ = ${safeJson};<\/script>`;
+        const preparedPrintHtml = rawPrintHtml.includes('</head>')
+          ? rawPrintHtml.replace('</head>', () => injectScript + '</head>')
+          : injectScript + rawPrintHtml;
+
+        // Listen for handshake as a backup channel
+        const onReady = (readyEv) => {
+          if (readyEv.source === popup && readyEv.data?.type === 'ASPERA_PRINT_READY') {
+            window.removeEventListener('message', onReady);
+            try {
+              popup.postMessage({ type: 'ASPERA_PRINT_LOAD', payload: msg.payload }, '*');
+            } catch (e) {}
+          }
+        };
+        window.addEventListener('message', onReady);
+
+        // Write directly into the opened window (same origin, no blob: URL race condition, preserves opener & localStorage)
+        popup.document.open();
+        popup.document.write(preparedPrintHtml);
+        popup.document.close();
+        return;
       }
 
       const { data: sessionData } = await sb.auth.getSession();
