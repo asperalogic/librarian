@@ -229,6 +229,52 @@
       // Мост синхронизации между редактором внутри iframe и Supabase Postgres
       const cloudBridgeScript = `
         <script>
+          // Open AsperaPrint through the authenticated parent page.
+          // The iframe is srcdoc, so a relative print_studio.html URL would resolve on GitHub Pages.
+          const rbPrintWindows = new Map();
+          const rbNativeOpen = window.open.bind(window);
+          window.open = function(url, target, features) {
+            if (typeof url === 'string' && /(?:^|\\/)print_studio\\.html(?:[?#]|$)/i.test(url)) {
+              const popup = rbNativeOpen('about:blank', target || '_blank', features);
+              if (!popup) return null;
+              const reqId = 'rb_print_' + Math.random().toString(36).slice(2);
+              const entry = { popup, payload: null, ready: false };
+              rbPrintWindows.set(reqId, entry);
+              parent.postMessage({ type: 'RB_OPEN_PRINT', reqId }, '*');
+              return {
+                postMessage(message) {
+                  if (!message || message.type !== 'ASPERA_PRINT_LOAD') return;
+                  entry.payload = message;
+                  if (entry.ready && !entry.popup.closed) entry.popup.postMessage(message, '*');
+                },
+                get closed() { return entry.popup.closed; },
+                focus() { entry.popup.focus(); },
+                close() { entry.popup.close(); }
+              };
+            }
+            return rbNativeOpen(url, target, features);
+          };
+          window.addEventListener('message', (event) => {
+            const data = event.data;
+            if (!data || data.type !== 'RB_PRINT_URL' || !data.reqId) return;
+            const entry = rbPrintWindows.get(data.reqId);
+            if (!entry) return;
+            rbPrintWindows.delete(data.reqId);
+            if (data.error || !data.url) {
+              try {
+                entry.popup.document.body.textContent = 'Не удалось загрузить AsperaPrint: ' + (data.error || 'неизвестная ошибка');
+              } catch (_) {}
+              return;
+            }
+            entry.popup.addEventListener('load', () => {
+              entry.ready = true;
+              if (entry.payload && !entry.popup.closed) {
+                entry.popup.postMessage(entry.payload, '*');
+              }
+            }, { once: true });
+            entry.popup.location.href = data.url;
+          });
+
           window.RULEBOOK_CLOUD_ADAPTER = {
             mode: 'supabase',
             async getUser() {
@@ -325,6 +371,24 @@
       const user = sessionData?.session?.user;
       if (!user) {
         ev.source.postMessage({ reqId: msg.reqId, error: 'Сессия истекла' }, '*');
+        return;
+      }
+
+      if (msg.type === 'RB_OPEN_PRINT') {
+        if (!msg.reqId) return;
+        const { data: printBlob, error: printError } = await sb.storage
+          .from(STORAGE_BUCKET)
+          .download('print_studio.html');
+        if (printError || !printBlob) {
+          ev.source.postMessage({
+            type: 'RB_PRINT_URL',
+            reqId: msg.reqId,
+            error: printError?.message || 'Файл print_studio.html не найден'
+          }, '*');
+          return;
+        }
+        const printUrl = URL.createObjectURL(printBlob);
+        ev.source.postMessage({ type: 'RB_PRINT_URL', reqId: msg.reqId, url: printUrl }, '*');
         return;
       }
 
