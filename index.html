@@ -366,38 +366,6 @@
       }
 
       const { data: sessionData } = await sb.auth.getSession();
-        if (!sessionData?.session?.user) {
-          ev.source.postMessage({ type: 'RB_PRINT_URL', reqId: msg.reqId, error: 'Сессия истекла. Перезагрузите редактор и войдите снова.' }, '*');
-          return;
-        }
-        const { data: printBlob, error: printError } = await sb.storage.from(STORAGE_BUCKET).download('print_studio.html');
-        if (printError || !printBlob) {
-          ev.source.postMessage({ type: 'RB_PRINT_URL', reqId: msg.reqId, error: printError?.message || 'Файл print_studio.html не найден' }, '*');
-          return;
-        }
-        const htmlBlob = new Blob([printBlob], { type: 'text/html;charset=utf-8' });
-        const printUrl = URL.createObjectURL(htmlBlob);
-        ev.source.postMessage({ type: 'RB_PRINT_URL', reqId: msg.reqId, url: printUrl }, '*');
-        return;
-      }
-
-      const { data: sessionData } = await sb.auth.getSession();
-        if (!sessionData?.session?.user) {
-          popup.document.body.textContent = 'Сессия истекла. Перезагрузите редактор.';
-          return;
-        }
-        const { data: printBlob, error } = await sb.storage.from(STORAGE_BUCKET).download('print_studio.html');
-        if (error || !printBlob) {
-          popup.document.body.textContent = 'Не удалось загрузить AsperaPrint: ' + (error?.message || 'файл не найден');
-          return;
-        }
-        const url = URL.createObjectURL(printBlob);
-        popup.addEventListener('load', () => popup.postMessage({ type: 'ASPERA_PRINT_LOAD', payload: msg.payload }, '*'), { once: true });
-        popup.location.href = url;
-        return;
-      }
-
-      const { data: sessionData } = await sb.auth.getSession();
       const user = sessionData?.session?.user;
       if (!user) {
         ev.source.postMessage({ reqId: msg.reqId, error: 'Сессия истекла' }, '*');
