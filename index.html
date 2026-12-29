@@ -356,13 +356,23 @@
           popup.document.body.textContent = 'Не удалось загрузить AsperaPrint: ' + (printError?.message || 'файл не найден');
           return;
         }
-        const htmlBlob = new Blob([printBlob], { type: 'text/html;charset=utf-8' });
-        const printUrl = URL.createObjectURL(htmlBlob);
-        popup.addEventListener('load', () => {
-          popup.postMessage({ type: 'ASPERA_PRINT_LOAD', payload: msg.payload }, '*');
-        }, { once: true });
-        popup.location.replace(printUrl);
-        return;
+        const rawPrintHtml = await printBlob.text();
+const safeJson = JSON.stringify(msg.payload).replace(/</g, '\\u003c');
+const injectScript = `<script>window.__ASPERA_INITIAL_PAYLOAD__ = ${safeJson};<\/script>`;
+const preparedPrintHtml = rawPrintHtml.includes('</head>')
+  ? rawPrintHtml.replace('</head>', injectScript + '</head>')
+  : injectScript + rawPrintHtml;
+const htmlBlob = new Blob([preparedPrintHtml], { type: 'text/html;charset=utf-8' });
+const printUrl = URL.createObjectURL(htmlBlob);
+const onReady = (readyEv) => {
+  if (readyEv.source === popup && readyEv.data?.type === 'ASPERA_PRINT_READY') {
+    window.removeEventListener('message', onReady);
+    popup.postMessage({ type: 'ASPERA_PRINT_LOAD', payload: msg.payload }, '*');
+  }
+};
+window.addEventListener('message', onReady);
+popup.location.replace(printUrl);
+return;
       }
 
       const { data: sessionData } = await sb.auth.getSession();
