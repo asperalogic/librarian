@@ -226,6 +226,20 @@
 
       const editorHtml = await blob.text();
 
+      const printStart = editorHtml.indexOf("document.getElementById('printPdfBtn').addEventListener('click', () => {");
+      const printEndMarker = "\n    });\n\n    const mobToggle";
+      const printEnd = printStart >= 0 ? editorHtml.indexOf(printEndMarker, printStart) : -1;
+      let preparedEditorHtml = editorHtml;
+      if (printStart >= 0 && printEnd >= 0) {
+        preparedEditorHtml = editorHtml.slice(0, printStart) + `document.getElementById('printPdfBtn').addEventListener('click', () => {
+      try { localStorage.setItem('ttrpg_rulebook_studio_v6', JSON.stringify(state)); } catch (e) {}
+      const reqId = 'rb_print_' + Math.random().toString(36).slice(2);
+      parent.postMessage({ type: 'RB_OPEN_PRINT', reqId, payload: state }, '*');
+    });` + editorHtml.slice(printEnd + 1);
+      } else {
+        console.warn('AsperaPrint: could not locate print button handler in editor HTML.');
+      }
+
       // Мост синхронизации между редактором внутри iframe и Supabase Postgres
       const cloudBridgeScript = `
         <script>
@@ -341,9 +355,9 @@
       `;
 
       // Встраиваем мост перед закрывающим </head>
-      const injectedHtml = editorHtml.includes('</head>')
-        ? editorHtml.replace('</head>', cloudBridgeScript + '</head>')
-        : cloudBridgeScript + editorHtml;
+      const injectedHtml = preparedEditorHtml.includes('</head>')
+        ? preparedEditorHtml.replace('</head>', cloudBridgeScript + '</head>')
+        : cloudBridgeScript + preparedEditorHtml;
 
       gate.style.display = 'none';
       appFrame.style.display = 'block';
@@ -364,6 +378,32 @@
         submitBtn.disabled = false;
         passwordInput.value = '';
         setMsg('Вы вышли из аккаунта.', 'info');
+        return;
+      }
+
+      if (msg.type === 'RB_OPEN_PRINT') {
+        const popup = window.open('about:blank', '_blank');
+        if (!popup) return;
+        const { data: sessionData } = await sb.auth.getSession();
+        if (!sessionData?.session?.user) {
+          popup.document.body.textContent = 'Сессия истекла. Перезагрузите редактор.';
+          return;
+        }
+        const { data: printBlob, error } = await sb.storage.from(STORAGE_BUCKET).download('print_studio.html');
+        if (error || !printBlob) {
+          popup.document.body.textContent = 'Не удалось загрузить AsperaPrint: ' + (error?.message || 'файл не найден');
+          return;
+        }
+        const url = URL.createObjectURL(printBlob);
+        popup.addEventListener('load', () => popup.postMessage({ type: 'ASPERA_PRINT_LOAD', payload: msg.payload }, '*'), { once: true });
+        popup.location.href = url;
+        return;
+      }
+
+      const { data: sessionData } = await sb.auth.getSession();
+      const user = sessionData?.session?.user;
+      if (!user) {
+        ev.source.postMessage({ reqId: msg.reqId, error: 'Сессия истекла' }, '*');
         return;
       }
 
